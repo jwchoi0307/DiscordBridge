@@ -1,132 +1,51 @@
 plugins {
-    id 'eclipse'
-    id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '6.0.+'
-    id 'com.github.johnrengelman.shadow' version '8.1.1'
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.140'
 }
 
-version = '1.0'
-group = 'com.jwchoi0307.discordbridge'
-archivesBaseName = 'discordbridge'
+version = mod_version
+group = mod_group_id
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+base {
+    archivesName = "${mod_id}-neoforge-${minecraft_version}"
+}
 
-println "Java: " + System.getProperty("java.version") +
-        " JVM: " + System.getProperty("java.vm.version") +
-        "(" + System.getProperty("java.vendor") +
-        ") Arch: " + System.getProperty("os.arch")
-java.sourceCompatibility = JavaVersion.VERSION_17
-java.targetCompatibility = JavaVersion.VERSION_17
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
 
-minecraft {
-    mappings channel: 'official', version: '1.20.1'
+neoForge {
+    version = project.neo_version
 
     runs {
-        client {
-            workingDirectory project.file('run')
-            property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemapFile', "${projectDir}/build/createSrgToMcp/output.srg"
-            mods {
-                discordbridge {
-                    source sourceSets.main
-                }
-            }
-        }
-
         server {
-            workingDirectory project.file('run')
-            property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemapFile', "${projectDir}/build/createSrgToMcp/output.srg"
-            mods {
-                discordbridge {
-                    source sourceSets.main
-                }
-            }
+            server()
+            programArgument '--nogui'
         }
+    }
 
-        data {
-            workingDirectory project.file('run')
-            property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemapFile', "${projectDir}/build/createSrgToMcp/output.srg"
-            args '--mod', 'discordbridge', '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
-            mods {
-                discordbridge {
-                    source sourceSets.main
-                }
-            }
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
         }
     }
 }
 
-sourceSets.main.resources { srcDir 'src/generated/resources' }
-
-repositories {
-    mavenCentral()
-    maven {
-        url "https://cursemaven.com"
-        content {
-            includeGroup "curse.maven"
-        }
+processResources {
+    var props = [
+            minecraft_version: minecraft_version,
+            mod_id           : mod_id,
+            mod_name         : mod_name,
+            mod_version      : mod_version,
+            mod_license      : mod_license,
+            mod_authors      : mod_authors,
+    ]
+    inputs.properties props
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand props
     }
 }
-
-configurations {
-    shade
-    implementation.extendsFrom shade
-}
-
-// ==================== 수정된 부분 ====================
-dependencies {
-    minecraft 'net.minecraftforge:forge:1.20.1-47.2.0'
-
-    // 'shade' 구성에 라이브러리를 추가할 때, 전이 의존성인 slf4j-api를 제외합니다.
-    shade('org.java-websocket:Java-WebSocket:1.5.3') {
-        exclude group: 'org.slf4j', module: 'slf4j-api'
-    }
-    // org.json은 다른 의존성이 없으므로 그대로 둡니다.
-    shade 'org.json:json:20231013'
-}
-// ================================================
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-}
-
-reobf {
-    shadowJar {}
-}
-
-shadowJar {
-    configurations = [project.configurations.shade]
-    relocate 'org.java_websocket', 'com.jwchoi0307.discordbridge.libs.websocket'
-    relocate 'org.json', 'com.jwchoi0307.discordbridge.libs.json'
-}
-
-tasks.build.dependsOn reobfShadowJar
-
-jar {
-    manifest {
-        attributes([
-                "Specification-Title": "discordbridge",
-                "Specification-Vendor": "example",
-                "Specification-Version": "1",
-                "Implementation-Title": project.name,
-                "Implementation-Version": project.version,
-                "Implementation-Vendor": "example",
-                "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
-        ])
-    }
-}
-
-publishing {
-    publications {
-        mavenJava(MavenPublication) {
-            artifact shadowJar
-        }
-    }
-    repositories {
-        maven {
-            url "file://${project.projectDir}/mcmodsrepo"
-        }
-    }
 }
